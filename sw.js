@@ -9,7 +9,7 @@ const ASSETS_TO_CACHE = [
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE)).catch(() => {})
   );
 });
 
@@ -24,13 +24,30 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Single Clean Fetch Handler: Network-First with Offline Cache Fallback
 self.addEventListener('fetch', (event) => {
-  if (event.request.url.includes('supabase.co')) return;
+  if (event.request.method !== 'GET' || event.request.url.includes('supabase.co')) return;
+
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          const resClone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, resClone));
+          return res;
+        })
+        .catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+
   event.respondWith(
     fetch(event.request)
       .then((res) => {
-        const resClone = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, resClone));
+        if (res && res.status === 200 && res.type === 'basic') {
+          const resClone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, resClone));
+        }
         return res;
       })
       .catch(() => caches.match(event.request))
@@ -38,48 +55,26 @@ self.addEventListener('fetch', (event) => {
 });
 
 // Background Sync Listener
-self.addEventListener('sync', event => {
+self.addEventListener('sync', (event) => {
   if (event.tag === 'milkcount-sync') {
     event.waitUntil(Promise.resolve());
   }
 });
 
 // Periodic Background Sync Listener
-self.addEventListener('periodicsync', event => {
+self.addEventListener('periodicsync', (event) => {
   if (event.tag === 'milkcount-periodic-sync') {
     event.waitUntil(Promise.resolve());
   }
 });
 
 // Push Notifications Listener
-self.addEventListener('push', event => {
+self.addEventListener('push', (event) => {
   const title = 'MilkCount Vendor';
   const options = {
     body: event.data ? event.data.text() : 'కొత్త పాల లెక్కల అప్‌డేట్ వచ్చింది!',
-    icon: './vendor-logo-192.png',
-    badge: './vendor-logo-192.png'
+    icon: './vendor-logo.png',
+    badge: './vendor-logo.png'
   };
   event.waitUntil(self.registration.showNotification(title, options));
-});
-
-// offline saport fetch cached
-self.addEventListener('fetch', (e) => {
-  if (e.request.url.includes('supabase.co') || e.request.method !== 'GET') return;
-
-  if (e.request.mode === 'navigate') {
-    e.respondWith(
-      fetch(e.request).catch(() => caches.match('./index.html'))
-    );
-    return;
-  }
-
-  e.respondWith(
-    caches.match(e.request).then((cached) => {
-      return cached || fetch(e.request).then((res) => {
-        const resClone = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(e.request, resClone));
-        return res;
-      });
-    })
-  );
 });
