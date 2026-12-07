@@ -1,9 +1,10 @@
-const CACHE_NAME = 'milkcount-vendor-v8';
+const CACHE_NAME = 'milkcount-vendor-v9';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
-  './vendor-logo.png'
+  './vendor-logo.png',
+  './vendor-logo-192.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -50,7 +51,7 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() => caches.match(e.request))
   );
 });
 
@@ -73,8 +74,8 @@ self.addEventListener('push', (event) => {
   const title = 'MilkCount Vendor';
   const options = {
     body: event.data ? event.data.text() : 'కొత్త పాల లెక్కల అప్‌డేట్ వచ్చింది!',
-    icon: './vendor-logo.png',
-    badge: './vendor-logo.png'
+    icon: './vendor-logo-192.png',
+    badge: './vendor-logo-192.png'
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
