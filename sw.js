@@ -1,4 +1,4 @@
-const CACHE_NAME = 'milkcount-vendor-v9';
+const CACHE_NAME = 'milkcount-vendor-v13.1';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
