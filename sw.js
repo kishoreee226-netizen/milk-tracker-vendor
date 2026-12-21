@@ -5,6 +5,7 @@ const ASSETS_TO_CACHE = [
   './manifest.json',
   './vendor-favicon.png',
   './vendor-logo-192.png',
+  './vendor-logo-512.png',
   './vendor-logo.png'
 ];
 
