@@ -38,7 +38,7 @@
   "note_taking": {
     "new_note_url": "./index.html"
   },
-    "icons": [
+      "icons": [
     {
       "src": "./vendor-logo-192.png",
       "sizes": "192x192",
@@ -56,8 +56,14 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "./vendor-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
     }
-  ]
+  ],
   "screenshots": [
     {
       "src": "./screenshot-vendor.png",
