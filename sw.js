@@ -1,10 +1,11 @@
-const CACHE_NAME = 'milkcount-vendor-v13.1';
+const CACHE_NAME = 'milkcount-vendor-v2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
-  './vendor-logo.png',
-  './vendor-logo-192.png'
+  './vendor-favicon.png',
+  './vendor-logo-192.png',
+  './vendor-logo.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -16,13 +17,14 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+    caches.keys()
+      .then((keys) =>
+        Promise.all(
+          keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+        )
       )
-    )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 // Single Clean Fetch Handler: Network-First with Offline Cache Fallback
@@ -33,8 +35,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(event.request)
         .then((res) => {
-          const resClone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, resClone));
+          if (res && res.ok) {
+            const resClone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', resClone));
+          }
           return res;
         })
         .catch(() => caches.match('./index.html'))
@@ -51,31 +55,40 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() => caches.match(event.request, { ignoreSearch: true }))
   );
 });
 
-// Background Sync Listener
 self.addEventListener('sync', (event) => {
   if (event.tag === 'milkcount-sync') {
     event.waitUntil(Promise.resolve());
   }
 });
 
-// Periodic Background Sync Listener
 self.addEventListener('periodicsync', (event) => {
   if (event.tag === 'milkcount-periodic-sync') {
     event.waitUntil(Promise.resolve());
   }
 });
 
-// Push Notifications Listener
 self.addEventListener('push', (event) => {
   const title = 'MilkCount Vendor';
   const options = {
     body: event.data ? event.data.text() : 'కొత్త పాల లెక్కల అప్‌డేట్ వచ్చింది!',
     icon: './vendor-logo-192.png',
-    badge: './vendor-logo-192.png'
+    badge: './vendor-favicon.png'
   };
   event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) return client.focus();
+      }
+      if (clients.openWindow) return clients.openWindow('./');
+    })
+  );
 });
