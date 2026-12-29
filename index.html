@@ -253,7 +253,7 @@
             <div class="bg-white border border-rose-200 rounded-2xl p-3.5 shadow-2xs">
               <div class="flex items-center justify-between"><span class="text-[10px] font-bold text-rose-700 uppercase">రావాల్సిన బాకీ (Pending)</span><span class="w-6 h-6 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center"><i class="ph-fill ph-clock text-sm"></i></span></div>
               <div class="text-xl font-black text-rose-700 mt-1">₹<span id="billingPendingTotal">0</span></div>
-              <div class="text-[10px] text-slate-400 mt-0.5 font-medium">పాత బాకీతో కలిపి</div>
+              <div class="text-[10px] text-slate-400 mt-0.5 font-medium">పాత బాకీ / అడ్వాన్స్‌తో కలిపి</div>
             </div>
           </div>
 
@@ -344,7 +344,7 @@
       </nav>
     </div>
 
-    <!-- MODALS (kept identical) -->
+    <!-- MODALS -->
     <div id="upiQrModal" class="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 flex items-center justify-center hidden-force p-4" onclick="if(event.target===this) this.classList.add('hidden-force')">
       <div class="bg-white w-full max-w-xs rounded-2xl p-5 shadow-2xl text-center space-y-3">
         <div class="flex justify-between items-center pb-1.5 border-b border-slate-100">
@@ -457,7 +457,7 @@
         <input type="hidden" id="ledgerCustId"><input type="hidden" id="ledgerCurrentBillVal">
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex justify-between text-xs"><span class="text-slate-600">ఈ నెల బిల్లు:</span><span class="font-extrabold text-slate-900">₹<span id="ledgerCurrentBillDisplay">0</span></span></div>
         <div class="space-y-2.5">
-          <div><label class="text-[11px] font-bold text-slate-600 mb-1 block">పాత బాకీ (Previous Due ₹):</label><input type="number" id="ledgerPrevDueInput" value="0" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold focus:outline-none focus:border-teal-600"></div>
+          <div><label class="text-[11px] font-bold text-slate-600 mb-1 block">పాత బాకీ / అడ్వాన్స్ (Previous Due ₹):</label><input type="number" id="ledgerPrevDueInput" value="0" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold focus:outline-none focus:border-teal-600"></div>
           <div><label class="text-[11px] font-bold text-slate-600 mb-1 block">కట్టిన మొత్తం (Paid Amount ₹):</label><div class="flex gap-1.5"><input type="number" id="ledgerPaidInput" value="0" class="flex-1 px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold focus:outline-none focus:border-teal-600"><button onclick="fillFullPayableInModal()" class="px-2.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold">Full</button></div></div>
           <div><label class="text-[11px] font-bold text-slate-600 mb-1 block">చెల్లింపు పద్ధతి:</label><select id="ledgerPaymentModeInput" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold focus:outline-none focus:border-teal-600"><option value="Cash">💵 నగదు (Cash)</option><option value="UPI">📱 UPI (PhonePe / GPay)</option></select></div>
         </div>
@@ -667,7 +667,7 @@
       document.getElementById('signupNameGroup').classList.toggle('hidden-force', !isSignup);
       document.getElementById('vendorPinLabel').innerText = isSignup ? 'కొత్త 4-అంకెల PIN సెట్ చేసుకోండి *' : 'మీ 4-అంకెల PIN *';
       document.getElementById('vendorAuthHint').innerText = isSignup ? 'ఈ 4-అంకెల PIN ని గుర్తుంచుకోండి (తర్వాత మార్చుకోవచ్చు).' : 'కొత్త వెండర్ అయితే పైన "కొత్త రిజిస్ట్రేషన్ (Sign Up)" నొక్కండి.';
-      document.getElementById('vendorLoginBtn').innerText = isSignup ? 'Sign Up & అకౌంట్ క్రియేట్ చేయండి' : 'లాగిన్ చేయండి';
+      document.getElementById('vendorLoginBtn').innerText = isSignup ? 'Sign Up & అకౌట్ క్రియేట్ చేయండి' : 'లాగిన్ చేయండి';
     }
 
     async function handleVendorAuthSubmit() {
@@ -748,6 +748,7 @@
           .channel(`vendor-live-${vendorProfile.phone}`)
           .on('postgres_changes', { event: '*', schema: 'public', table: 'customer_milk_logs' }, () => refreshAllVendorData(true))
           .on('postgres_changes', { event: '*', schema: 'public', table: 'customer_users', filter: `vendor_phone=eq.${vendorProfile.phone}` }, () => refreshAllVendorData(true))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'vendor_billing_ledger', filter: `vendor_phone=eq.${vendorProfile.phone}` }, () => refreshAllVendorData(true))
           .subscribe();
       } catch (e) {}
       vendorAutoSyncTimer = setInterval(() => { if (vendorProfile && !document.hidden) refreshAllVendorData(false); }, 15000);
@@ -821,7 +822,6 @@
       checkVendorQuickPinScreen();
     }
 
-    // SMART DEDUPLICATED VENDOR FETCH
     async function refreshAllVendorData(forceSync = false) {
       if (!vendorProfile) return;
       const refDate = activeTab === 'delivery' ? selectedRouteDate : selectedBillingMonth;
@@ -871,7 +871,12 @@
 
           billingLedgerByUser = {};
           (ledgerRows || []).forEach(r => {
-            billingLedgerByUser[r.customer_id] = { prev_due: parseFloat(r.prev_due) || 0, paid_amount: parseFloat(r.paid_amount) || 0, payment_mode: r.payment_mode || 'Cash' };
+            const rawPrev = parseFloat(r.prev_due);
+            billingLedgerByUser[r.customer_id] = {
+              prev_due: Number.isFinite(rawPrev) ? rawPrev : 0,
+              paid_amount: parseFloat(r.paid_amount) || 0,
+              payment_mode: r.payment_mode || 'Cash'
+            };
           });
           currentMonthExpenses = expRow ? { milk_purchase_cost: parseFloat(expRow.milk_purchase_cost) || 0, other_expenses: parseFloat(expRow.other_expenses) || 0 } : { milk_purchase_cost: 0, other_expenses: 0 };
 
@@ -1179,20 +1184,33 @@
 
       allCustomers.forEach(cust => {
         const stats = calculateCustomerMonthStats(cust, y, m), ledger = billingLedgerByUser[cust.id] || { prev_due: 0, paid_amount: 0, payment_mode: 'Cash' };
-        const totalPayable = stats.amount + ledger.prev_due, balanceDue = Math.max(0, totalPayable - ledger.paid_amount), isPaid = totalPayable > 0 && balanceDue === 0;
-        collectedTotal += ledger.paid_amount; if (ledger.payment_mode === 'UPI') upiTotal += ledger.paid_amount; else cashTotal += ledger.paid_amount; pendingTotal += balanceDue;
-        if (billingFilter === 'paid' && !isPaid) return; if (billingFilter === 'unpaid' && isPaid) return;
+        const totalPayable = stats.amount + ledger.prev_due;
+        const rawBalance = totalPayable - ledger.paid_amount;
+        const balanceDue = Math.max(0, rawBalance);
+        const advanceCredit = rawBalance < 0 ? Math.abs(Math.round(rawBalance)) : 0;
+        const isPaid = totalPayable > 0 && balanceDue === 0;
+
+        collectedTotal += ledger.paid_amount;
+        if (ledger.payment_mode === 'UPI') upiTotal += ledger.paid_amount; else cashTotal += ledger.paid_amount;
+        pendingTotal += balanceDue;
+        if (billingFilter === 'paid' && !isPaid) return;
+        if (billingFilter === 'unpaid' && isPaid) return;
+
+        const ledgerParts = [];
+        if (ledger.prev_due < 0) ledgerParts.push(`అడ్వాన్స్: ₹${Math.abs(ledger.prev_due)}`);
+        else if (ledger.prev_due > 0) ledgerParts.push(`పాత బాకీ: ₹${ledger.prev_due}`);
+        if (ledger.paid_amount > 0) ledgerParts.push(`కట్టినది: ₹${ledger.paid_amount}`);
 
         const card = document.createElement('div');
         card.className = `border rounded-2xl p-3.5 space-y-2.5 ${isPaid ? 'bg-emerald-50/60 border-emerald-200' : 'bg-white border-slate-200 shadow-2xs'}`;
         card.innerHTML = `
           <div class="flex items-start justify-between">
             <div>
-              <h4 class="font-bold text-slate-800 text-sm flex items-center gap-1.5 flex-wrap">${cust.name || 'Customer'} ${isPaid ? '<span class="text-[9px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-black">PAID ✓</span>' : ''} ${ledger.paid_amount > 0 ? `<span class="text-[9px] bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded font-bold">${ledger.payment_mode === 'UPI' ? '📱 UPI' : '💵 Cash'}</span>` : ''}</h4>
+              <h4 class="font-bold text-slate-800 text-sm flex items-center gap-1.5 flex-wrap">${cust.name || 'Customer'} ${isPaid ? '<span class="text-[9px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-black">PAID ✓</span>' : ''} ${advanceCredit > 0 ? `<span class="text-[9px] bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded font-extrabold">🎁 అడ్వాన్స్: ₹${advanceCredit}</span>` : ''} ${ledger.paid_amount > 0 ? `<span class="text-[9px] bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded font-bold">${ledger.payment_mode === 'UPI' ? '📱 UPI' : '💵 Cash'}</span>` : ''}</h4>
               <p class="text-[11px] text-slate-500">${cust.phone} • ${stats.deliveredDays} రోజులు (${stats.totalLiters.toFixed(1)}L × ₹${stats.rate})</p>
-              ${(ledger.prev_due > 0 || ledger.paid_amount > 0) ? `<p class="text-[10px] text-amber-700 font-bold">${ledger.prev_due > 0 ? `పాత బాకీ: ₹${ledger.prev_due} • ` : ''}కట్టినది: ₹${ledger.paid_amount}</p>` : ''}
+              ${ledgerParts.length ? `<p class="text-[10px] ${ledger.prev_due < 0 ? 'text-sky-700' : 'text-amber-700'} font-bold">${ledgerParts.join(' • ')}</p>` : ''}
             </div>
-            <div class="text-right"><span class="text-base font-black ${isPaid ? 'text-emerald-700' : 'text-slate-900'}">₹${totalPayable.toLocaleString('en-IN')}</span>${!isPaid && ledger.paid_amount > 0 ? `<span class="text-[10px] text-rose-600 font-bold block">బాకీ: ₹${balanceDue}</span>` : ''}</div>
+            <div class="text-right"><span class="text-base font-black ${isPaid ? 'text-emerald-700' : 'text-slate-900'}">₹${Math.max(0, totalPayable).toLocaleString('en-IN')}</span>${!isPaid && ledger.paid_amount > 0 ? `<span class="text-[10px] text-rose-600 font-bold block">బాకీ: ₹${balanceDue}</span>` : ''}</div>
           </div>
           <div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-100">
             <button onclick="openBillingLedgerModal('${cust.id}', ${stats.amount})" class="py-1.5 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 ${isPaid ? 'bg-slate-200 text-slate-700' : 'bg-teal-700 text-white hover:bg-teal-800'}"><i class="ph-bold ph-currency-inr"></i> ${isPaid ? 'ఎడిట్' : 'పేమెంట్'}</button>
@@ -1218,15 +1236,15 @@
       document.getElementById('ledgerCustName').innerText = cust.name || cust.phone;
       document.getElementById('ledgerMonthLabel').innerText = `${TELUGU_MONTHS[selectedBillingMonth.getMonth()]} ${selectedBillingMonth.getFullYear()}`;
       document.getElementById('ledgerCurrentBillDisplay').innerText = currentBill;
-      document.getElementById('ledgerPrevDueInput').value = ledger.prev_due || 0; document.getElementById('ledgerPaidInput').value = ledger.paid_amount || 0;
+      document.getElementById('ledgerPrevDueInput').value = ledger.prev_due ?? 0; document.getElementById('ledgerPaidInput').value = ledger.paid_amount || 0;
       document.getElementById('ledgerPaymentModeInput').value = ledger.payment_mode || 'Cash';
       document.getElementById('billingLedgerModal').classList.remove('hidden-force');
     }
     function closeBillingLedgerModal() { document.getElementById('billingLedgerModal').classList.add('hidden-force'); }
-    function fillFullPayableInModal() { document.getElementById('ledgerPaidInput').value = (parseFloat(document.getElementById('ledgerCurrentBillVal').value) || 0) + (parseFloat(document.getElementById('ledgerPrevDueInput').value) || 0); }
+    function fillFullPayableInModal() { document.getElementById('ledgerPaidInput').value = Math.max(0, (parseFloat(document.getElementById('ledgerCurrentBillVal').value) || 0) + (parseFloat(document.getElementById('ledgerPrevDueInput').value) || 0)); }
 
     async function saveBillingLedgerEntry() {
-      const custId = document.getElementById('ledgerCustId').value, prevDue = parseFloat(document.getElementById('ledgerPrevDueInput').value) || 0, paidAmt = parseFloat(document.getElementById('ledgerPaidInput').value) || 0, payMode = document.getElementById('ledgerPaymentModeInput').value;
+      const custId = document.getElementById('ledgerCustId').value, rawPrev = parseFloat(document.getElementById('ledgerPrevDueInput').value), prevDue = Number.isFinite(rawPrev) ? rawPrev : 0, paidAmt = parseFloat(document.getElementById('ledgerPaidInput').value) || 0, payMode = document.getElementById('ledgerPaymentModeInput').value;
       const btn = document.getElementById('saveLedgerBtn'); btn.disabled = true; btn.innerText = 'సేవ్ అవుతోంది...';
       const { error } = await db.from('vendor_billing_ledger').upsert({ vendor_phone: vendorProfile.phone, customer_id: custId, month_key: getMonthKey(selectedBillingMonth), prev_due: prevDue, paid_amount: paidAmt, payment_mode: payMode }, { onConflict: 'vendor_phone,customer_id,month_key' });
       btn.disabled = false; btn.innerText = 'సేవ్ చేయండి';
@@ -1236,7 +1254,10 @@
 
     function sendWhatsAppBillToCustomer(userId, delDays, skipDays, liters, rate, amount, prevDue, paidAmt, balanceDue) {
       const cust = allCustomers.find(c => c.id === userId); if (!cust) return;
-      const dueLines = `💵 *ఈ నెల బిల్లు: ₹${amount}*` + ((prevDue > 0 || paidAmt > 0) ? `\n📌 *పాత బాకీ:* ₹${prevDue}\n✅ *చెల్లించినది:* ₹${paidAmt}\n💳 *నికర బాకీ (Balance): ₹${balanceDue}*` : '');
+      const prevLine = prevDue < 0
+        ? `\n🎁 *గత నెల అడ్వాన్స్:* ₹${Math.abs(prevDue)}`
+        : (prevDue > 0 ? `\n📌 *పాత బాకీ:* ₹${prevDue}` : '');
+      const dueLines = `💵 *ఈ నెల బిల్లు: ₹${amount}*${prevLine}` + ((prevDue !== 0 || paidAmt > 0) ? `\n✅ *చెల్లించినది:* ₹${paidAmt}\n💳 *నికర బాకీ (Balance): ₹${balanceDue}*` : '');
       const msg = `🥛 *పాల బిల్లు వివరాలు (${vendorProfile.name})* 🥛\n-------------------------------------\n👤 *కస్టమర్:* ${cust.name}\n📅 *నెల:* ${TELUGU_MONTHS[selectedBillingMonth.getMonth()]} ${selectedBillingMonth.getFullYear()}\n✅ *పాలు పోసిన రోజులు:* ${delDays} రోజులు\n❌ *ఆపిన రోజులు:* ${skipDays} రోజులు\n🍶 *మొత్తం లీటర్లు:* ${liters} L (₹${rate}/L)\n-------------------------------------\n${dueLines}\n-------------------------------------\nదయచేసి త్వరగా చెల్లించగలరు. ధన్యవాదాలు!`;
       window.location.href = `whatsapp://send?phone=91${cust.phone}&text=${encodeURIComponent(msg)}`;
     }
